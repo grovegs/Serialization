@@ -3,7 +3,7 @@
 High-performance JSON, MessagePack and CSV serialization for .NET, Unity and Godot, with conversion between formats and versioned migrations.
 
 [![Build Status](https://github.com/grovegs/Serialization/actions/workflows/release.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/release.yml)
-[![Checks](https://github.com/grovegs/Serialization/actions/workflows/checks.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/checks.yml)
+[![Tests](https://github.com/grovegs/Serialization/actions/workflows/tests.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/tests.yml)
 [![Latest Release](https://img.shields.io/github/v/release/grovegs/Serialization)](https://github.com/grovegs/Serialization/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/GroveGames.Serialization)](https://www.nuget.org/packages/GroveGames.Serialization)
 
