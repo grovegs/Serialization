@@ -46,7 +46,7 @@ public sealed class GeneratedFormatterTests
 
         var text = Encoding.UTF8.GetString(json.Serialize(new GeneratedChild { Name = "a", URLPath = "b", HP = 3 }));
 
-        Assert.Equal("{\"$v\":2,\"data\":{\"name\":\"a\",\"urlPath\":\"b\",\"hp\":3}}", text);
+        Assert.Equal("{\"name\":\"a\",\"urlPath\":\"b\",\"hp\":3}", text);
     }
 
     [Fact]
@@ -81,16 +81,6 @@ public sealed class GeneratedFormatterTests
     }
 
     [Fact]
-    public void Deserialize_OlderGeneratedType_RunsGeneratedMigration()
-    {
-        var json = new JsonSerializer();
-
-        var result = json.Deserialize<GeneratedChild>(Encoding.UTF8.GetBytes("{\"label\":\"old\"}"));
-
-        Assert.Equal("old", result!.Name);
-    }
-
-    [Fact]
     public void Deserialize_OutOfRangeSmallInteger_ThrowsFormatException()
     {
         var json = new JsonSerializer();
@@ -104,7 +94,6 @@ public sealed class GeneratedFormatterTests
 
         var schema = Formatters.GetSchema<GeneratedSample>();
 
-        Assert.Equal(1, schema.Version);
         Assert.Equal(FieldTypeKind.Int32, schema.Fields[schema.IndexOf("small")].Type.Kind);
         Assert.Equal(FieldTypeKind.Int64, schema.Fields[schema.IndexOf("unsigned")].Type.Kind);
         Assert.True(schema.Fields[schema.IndexOf("optional")].Type.IsNullable);
@@ -164,22 +153,12 @@ public struct GeneratedPoint
     public int Y;
 }
 
-[Schema(version: 2)]
+[Schema]
 public sealed class GeneratedChild
 {
     public string? Name;
     public string? URLPath;
     public int HP;
-}
-
-public sealed class GeneratedChildRenameLabel : IMigration<GeneratedChild>
-{
-    public int FromVersion => 1;
-
-    public void Apply(DataValue root)
-    {
-        root.AsObject.Rename("label", "name");
-    }
 }
 
 [Schema]

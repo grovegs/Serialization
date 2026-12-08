@@ -87,17 +87,6 @@ public sealed class BuiltinFormatterTests
     }
 
     [Fact]
-    public void Deserialize_OlderVersion_MigratesBuiltinFields()
-    {
-        var json = "{\"started\":\"2026-10-09T10:30:15.2500000Z\",\"length\":\"00:10:00\"}";
-
-        var result = new JsonSerializer().Deserialize<BuiltinSession>(Encoding.UTF8.GetBytes(json))!;
-
-        Assert.Equal(s_created, result.Start);
-        Assert.Equal(TimeSpan.FromMinutes(10), result.Length);
-    }
-
-    [Fact]
     public void Schema_BuiltinFields_AreStrings()
     {
         var schema = Formatters.GetSchema<BuiltinSample>();
@@ -144,21 +133,4 @@ public sealed class BuiltinRow
     public Guid Id;
     public DateTime Expires;
     public TimeSpan Cooldown;
-}
-
-[Schema(version: 2)]
-public sealed class BuiltinSession
-{
-    public DateTime Start;
-    public TimeSpan Length;
-}
-
-public sealed class BuiltinSessionRenameStarted : IMigration<BuiltinSession>
-{
-    public int FromVersion => 1;
-
-    public void Apply(DataValue root)
-    {
-        root.AsObject.Rename("started", "start");
-    }
 }

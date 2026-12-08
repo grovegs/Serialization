@@ -5,7 +5,6 @@ internal sealed record SchemaTypeModel(
     string Name,
     string FullName,
     bool IsValueType,
-    int Version,
     EquatableArray<SchemaMemberModel> Members,
     EquatableArray<DiagnosticInfo> Diagnostics,
     LocationInfo? Location,

@@ -17,22 +17,11 @@ internal static class SchemaTypeParser
         var registered = new List<RegisteredMemberModel>();
         var ns = type.ContainingNamespace.IsGlobalNamespace ? string.Empty : type.ContainingNamespace.ToDisplayString();
         var fullName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        var version = 1;
-
-        if (context.Attributes[0].ConstructorArguments.Length > 0 && context.Attributes[0].ConstructorArguments[0].Value is int argument)
-        {
-            version = argument;
-        }
 
         if (type.ContainingType != null || type.IsGenericType)
         {
             diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.UnsupportedType, location, type.ToDisplayString()));
-            return Model(ns, type, fullName, version, members, diagnostics, registered);
-        }
-
-        if (version < 1)
-        {
-            diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.InvalidVersion, location, type.ToDisplayString(), version.ToString()));
+            return Model(ns, type, fullName, members, diagnostics, registered);
         }
 
         if (!type.IsValueType && (type.IsAbstract || !HasParameterlessConstructor(type)))
@@ -103,7 +92,6 @@ internal static class SchemaTypeParser
             }
 
             AddRegisteredTypes(member, memberType, registered);
-            ReportNestedVersion(member, memberType, diagnostics);
 
             var fieldName = FieldNames.ToCamelCase(member.Name);
 
@@ -118,12 +106,12 @@ internal static class SchemaTypeParser
             members.Add(new SchemaMemberModel(member.Name, fieldName, shape));
         }
 
-        return Model(ns, type, fullName, version, members, diagnostics, registered);
+        return Model(ns, type, fullName, members, diagnostics, registered);
     }
 
-    private static SchemaTypeModel Model(string ns, INamedTypeSymbol type, string fullName, int version, List<SchemaMemberModel> members, List<DiagnosticInfo> diagnostics, List<RegisteredMemberModel> registered)
+    private static SchemaTypeModel Model(string ns, INamedTypeSymbol type, string fullName, List<SchemaMemberModel> members, List<DiagnosticInfo> diagnostics, List<RegisteredMemberModel> registered)
     {
-        return new SchemaTypeModel(ns, type.Name, fullName, type.IsValueType, version, new EquatableArray<SchemaMemberModel>([.. members]), new EquatableArray<DiagnosticInfo>([.. diagnostics]), LocationInfo.From(type.Locations.FirstOrDefault()), new EquatableArray<RegisteredMemberModel>([.. registered]));
+        return new SchemaTypeModel(ns, type.Name, fullName, type.IsValueType, new EquatableArray<SchemaMemberModel>([.. members]), new EquatableArray<DiagnosticInfo>([.. diagnostics]), LocationInfo.From(type.Locations.FirstOrDefault()), new EquatableArray<RegisteredMemberModel>([.. registered]));
     }
 
     private static void ReportInheritedMembers(INamedTypeSymbol type, Location? location, List<DiagnosticInfo> diagnostics)
@@ -172,45 +160,6 @@ internal static class SchemaTypeParser
         }
 
         return ns.StartsWith("UnityEngine", StringComparison.Ordinal) || ns.StartsWith("Unity.Mathematics", StringComparison.Ordinal) || ns.StartsWith("GroveGames.", StringComparison.Ordinal);
-    }
-
-    private static void ReportNestedVersion(ISymbol member, ITypeSymbol type, List<DiagnosticInfo> diagnostics)
-    {
-        switch (type)
-        {
-            case IArrayTypeSymbol array:
-                ReportNestedVersion(member, array.ElementType, diagnostics);
-                return;
-            case INamedTypeSymbol named when named.IsGenericType:
-                foreach (var argument in named.TypeArguments)
-                {
-                    ReportNestedVersion(member, argument, diagnostics);
-                }
-
-                return;
-            case INamedTypeSymbol named:
-                var version = SchemaVersion(named);
-
-                if (version > 1)
-                {
-                    diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.NestedVersion, member.Locations.FirstOrDefault(), member.ToDisplayString(), named.ToDisplayString(), version.ToString()));
-                }
-
-                return;
-        }
-    }
-
-    private static int SchemaVersion(INamedTypeSymbol type)
-    {
-        foreach (var attribute in type.GetAttributes())
-        {
-            if (attribute.AttributeClass?.ToDisplayString() == "GroveGames.Serialization.SchemaAttribute")
-            {
-                return attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is int version ? version : 1;
-            }
-        }
-
-        return 0;
     }
 
     private static bool HasParameterlessConstructor(INamedTypeSymbol type)

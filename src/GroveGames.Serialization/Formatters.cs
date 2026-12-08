@@ -12,18 +12,13 @@ public static class Formatters
 
     public static IFormatter<T> Get<T>()
     {
-        return GetRegistration<T>().Formatter;
+        return Volatile.Read(ref FormatterCache<T>.Formatter) ?? Load<T>() ?? throw Missing<T>();
     }
 
     public static bool TryGet<T>([NotNullWhen(true)] out IFormatter<T>? formatter)
     {
-        formatter = (Volatile.Read(ref FormatterCache<T>.Registration) ?? Load<T>())?.Formatter;
+        formatter = Volatile.Read(ref FormatterCache<T>.Formatter) ?? Load<T>();
         return formatter != null;
-    }
-
-    public static int GetVersion<T>()
-    {
-        return GetRegistration<T>().Version;
     }
 
     public static TypeSchema GetSchema<T>()
@@ -50,25 +45,20 @@ public static class Formatters
         }
     }
 
-    internal static TypeRegistration<T> GetRegistration<T>()
-    {
-        return Volatile.Read(ref FormatterCache<T>.Registration) ?? Load<T>() ?? throw Missing<T>();
-    }
-
-    private static TypeRegistration<T>? Load<T>()
+    private static IFormatter<T>? Load<T>()
     {
         if (!Volatile.Read(ref s_coreRegistered))
         {
             RegisterCore();
         }
 
-        if (Volatile.Read(ref FormatterCache<T>.Registration) == null && !Volatile.Read(ref FormatterCache<T>.AssembliesInitialized))
+        if (Volatile.Read(ref FormatterCache<T>.Formatter) == null && !Volatile.Read(ref FormatterCache<T>.AssembliesInitialized))
         {
             InitializeAssemblies(typeof(T));
             Volatile.Write(ref FormatterCache<T>.AssembliesInitialized, true);
         }
 
-        return Volatile.Read(ref FormatterCache<T>.Registration);
+        return Volatile.Read(ref FormatterCache<T>.Formatter);
     }
 
     private static void RegisterCore()
@@ -96,7 +86,7 @@ public static class Formatters
 
     private static void AddCore<T>(FormatterRegistrar registrar, IFormatter<T> formatter)
     {
-        if (Volatile.Read(ref FormatterCache<T>.Registration) == null)
+        if (Volatile.Read(ref FormatterCache<T>.Formatter) == null)
         {
             registrar.AddFormatter(formatter);
         }

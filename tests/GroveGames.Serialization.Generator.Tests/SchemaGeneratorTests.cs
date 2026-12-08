@@ -15,7 +15,7 @@ public sealed class SchemaGeneratorTests
 
             namespace Game;
 
-            [Schema(version: 2)]
+            [Schema]
             public sealed class Save
             {
                 public string Name;
@@ -29,15 +29,6 @@ public sealed class SchemaGeneratorTests
             {
                 public int Id;
             }
-
-            public sealed class SaveMigration : IMigration<Save>
-            {
-                public int FromVersion => 1;
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
             """);
 
         Assert.Empty(result.GeneratorDiagnostics);
@@ -46,7 +37,7 @@ public sealed class SchemaGeneratorTests
         Assert.Contains(result.GeneratedSources, source =>
             source.Contains("internal static class TestsFormatterRegistration")
             && source.Contains("[global::System.Runtime.CompilerServices.ModuleInitializer]")
-            && source.Contains("new global::Game.SaveMigration()"));
+            && source.Contains("registrar.AddFormatter(global::Game.SaveFormatter.Instance);"));
     }
 
     [Fact]
@@ -187,7 +178,7 @@ public sealed class SchemaGeneratorTests
     }
 
     [Fact]
-    public void Generate_MarkedFormatter_IsRegisteredWithVersionListAndMigrations()
+    public void Generate_MarkedFormatter_IsRegisteredWithList()
     {
         var result = Run("""
             using GroveGames.Serialization;
@@ -199,7 +190,7 @@ public sealed class SchemaGeneratorTests
                 public int X;
             }
 
-            [Formatter(version: 2)]
+            [Formatter]
             internal sealed class PointFormatter : IFormatter<Point>
             {
                 public void Write<TWriter>(ref TWriter writer, Point value) where TWriter : struct, IFormatWriter
@@ -219,23 +210,13 @@ public sealed class SchemaGeneratorTests
                     writer.WriteInt32(reader.ReadInt32());
                 }
             }
-
-            public sealed class PointMigration : IMigration<Point>
-            {
-                public int FromVersion => 1;
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
             """);
 
         Assert.Empty(result.GeneratorDiagnostics);
         Assert.Empty(result.CompilationErrors);
         Assert.Contains(result.GeneratedSources, source =>
-            source.Contains("registrar.AddFormatter(new global::Game.PointFormatter(), 2);")
-            && source.Contains("new global::GroveGames.Serialization.ListFormatter<global::Game.Point>()")
-            && source.Contains("new global::Game.PointMigration()"));
+            source.Contains("registrar.AddFormatter(new global::Game.PointFormatter());")
+            && source.Contains("new global::GroveGames.Serialization.ListFormatter<global::Game.Point>()"));
     }
 
     [Theory]
@@ -247,91 +228,18 @@ public sealed class SchemaGeneratorTests
     [InlineData("[Schema] public sealed class Keyed { public System.Collections.Generic.Dictionary<int, int> Map; }", "GGS003")]
     [InlineData("[Schema] public sealed class Frozen { public int Value { get; init; } }", "GGS003")]
     [InlineData("[Schema] public sealed class Located { public System.Uri Address; }", "GGS004")]
-    [InlineData("[Schema] public sealed class Target { } public sealed class Bad : IMigration<Target> { public Bad(int value) { } public int FromVersion => 1; public void Apply(DataValue root) { } }", "GGS005")]
     [InlineData("[Schema] public sealed class NoDefault { public NoDefault(int value) { } }", "GGS006")]
-    [InlineData("[Schema(version: 0)] public sealed class Zero { }", "GGS007")]
     [InlineData("[Formatter] public sealed class NotAFormatter { }", "GGS008")]
-    [InlineData("[Schema(version: 2)] public sealed class Bumped { }", "GGS009")]
-    [InlineData("[Schema(version: 3)] public sealed class Gap { } public sealed class GapFromOne : IMigration<Gap> { public int FromVersion => 1; public void Apply(DataValue root) { } }", "GGS009")]
     [InlineData("public sealed class Outer { [Formatter] private sealed class Hidden : IFormatter<int> { public void Write<TWriter>(ref TWriter writer, int value) where TWriter : struct, IFormatWriter { } public int Read<TReader>(ref TReader reader) where TReader : struct, IFormatReader => 0; public void Transcode<TReader, TWriter>(ref TReader reader, ref TWriter writer) where TReader : struct, IFormatReader where TWriter : struct, IFormatWriter { } } }", "GGS008")]
-    [InlineData("[Schema(version: 2)] public sealed class Twice { } public sealed class TwiceA : IMigration<Twice> { public int FromVersion => 1; public void Apply(DataValue root) { } } public sealed class TwiceB : IMigration<Twice> { public int FromVersion => 1; public void Apply(DataValue root) { } }", "GGS010")]
-    [InlineData("[Schema(version: 2)] public sealed class Ahead { } public sealed class AheadFromOne : IMigration<Ahead> { public int FromVersion => 1; public void Apply(DataValue root) { } } public sealed class AheadFromTwo : IMigration<Ahead> { public int FromVersion => 2; public void Apply(DataValue root) { } }", "GGS011")]
     [InlineData("[Schema] public sealed class Pair { } [Formatter] public sealed class PairFormatter2 : IFormatter<Pair> { public void Write<TWriter>(ref TWriter writer, Pair value) where TWriter : struct, IFormatWriter { } public Pair Read<TReader>(ref TReader reader) where TReader : struct, IFormatReader => null; public void Transcode<TReader, TWriter>(ref TReader reader, ref TWriter writer) where TReader : struct, IFormatReader where TWriter : struct, IFormatWriter { } }", "GGS012")]
     [InlineData("[Schema] public sealed class Locked { public readonly int Value; }", "GGS013")]
     [InlineData("[Schema] public sealed class Bag { public System.Collections.Generic.List<int> Items { get; } = new(); }", "GGS013")]
     [InlineData("public class BaseRecord { public int Shared; } [Schema] public sealed class Child : BaseRecord { public int Own; }", "GGS013")]
-    [InlineData("[Schema(version: 2)] public sealed class Inner { public int Value; } public sealed class InnerFromOne : IMigration<Inner> { public int FromVersion => 1; public void Apply(DataValue root) { } } [Schema] public sealed class Outer { public Inner Part; }", "GGS014")]
     public void Generate_InvalidSchema_ReportsDiagnostic(string declarations, string id)
     {
         var result = Run("using GroveGames.Serialization;\nnamespace Game;\n" + declarations);
 
         Assert.Contains(result.GeneratorDiagnostics, diagnostic => diagnostic.Id == id);
-    }
-
-    [Fact]
-    public void Generate_EveryVersionMigrated_ReportsNoMissingMigration()
-    {
-        var result = Run("""
-            using GroveGames.Serialization;
-
-            namespace Game;
-
-            [Schema(version: 3)]
-            public sealed class Save
-            {
-            }
-
-            public sealed class SaveFromOne : IMigration<Save>
-            {
-                public int FromVersion => 1;
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
-
-            public sealed class SaveFromTwo : IMigration<Save>
-            {
-                public int FromVersion
-                {
-                    get { return 2; }
-                }
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
-            """);
-
-        Assert.DoesNotContain(result.GeneratorDiagnostics, diagnostic => diagnostic.Id == "GGS009");
-    }
-
-    [Fact]
-    public void Generate_MigrationVersionNotConstant_SkipsMissingMigrationCheck()
-    {
-        var result = Run("""
-            using GroveGames.Serialization;
-
-            namespace Game;
-
-            [Schema(version: 3)]
-            public sealed class Save
-            {
-            }
-
-            public sealed class SaveMigration : IMigration<Save>
-            {
-                private readonly int _from = 1;
-
-                public int FromVersion => _from;
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
-            """);
-
-        Assert.DoesNotContain(result.GeneratorDiagnostics, diagnostic => diagnostic.Id == "GGS009");
     }
 
     [Fact]
@@ -358,36 +266,6 @@ public sealed class SchemaGeneratorTests
 
         Assert.Empty(result.GeneratorDiagnostics);
         Assert.Empty(result.CompilationErrors);
-    }
-
-    [Fact]
-    public void Generate_MigrationForTypeWithoutSchema_IsIgnored()
-    {
-        var result = Run("""
-            using GroveGames.Serialization;
-
-            namespace Game;
-
-            public sealed class Manual
-            {
-            }
-
-            public sealed class ManualMigration : IMigration<Manual>
-            {
-                public ManualMigration(int value)
-                {
-                }
-
-                public int FromVersion => 1;
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
-            """);
-
-        Assert.Empty(result.GeneratorDiagnostics);
-        Assert.Empty(result.GeneratedSources);
     }
 
     [Fact]
@@ -436,35 +314,6 @@ public sealed class SchemaGeneratorTests
             """);
 
         Assert.DoesNotContain(result.GeneratorDiagnostics, diagnostic => diagnostic.Id == "GGS004");
-    }
-
-    [Fact]
-    public void Generate_RecordMigration_RegistersIt()
-    {
-        var result = Run("""
-            using GroveGames.Serialization;
-
-            namespace Game;
-
-            [Schema(version: 2)]
-            public sealed class Save
-            {
-                public int Gold;
-            }
-
-            public sealed record SaveFromOne : IMigration<Save>
-            {
-                public int FromVersion => 1;
-
-                public void Apply(DataValue root)
-                {
-                }
-            }
-            """);
-
-        Assert.Empty(result.GeneratorDiagnostics);
-        Assert.Empty(result.CompilationErrors);
-        Assert.Contains(result.GeneratedSources, source => source.Contains("registrar.AddMigration(new global::Game.SaveFromOne());"));
     }
 
     [Fact]

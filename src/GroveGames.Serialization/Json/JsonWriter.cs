@@ -3,7 +3,7 @@ using System.Text;
 
 namespace GroveGames.Serialization.Json;
 
-internal struct JsonWriter : IDocumentWriter
+internal struct JsonWriter : IFormatWriter
 {
     private const int MaxDepth = 63;
 
@@ -26,19 +26,6 @@ internal struct JsonWriter : IDocumentWriter
         _hasItems = 0;
         _depth = 0;
         _afterName = false;
-    }
-
-    public void BeginEnvelope(int version)
-    {
-        BeginObject(2);
-        WriteField(Envelope.Fields[Envelope.VersionField]);
-        WriteInt32(version);
-        WriteField(Envelope.Fields[Envelope.DataField]);
-    }
-
-    public void EndEnvelope()
-    {
-        EndObject();
     }
 
     public void BeginObject(int fieldCount)

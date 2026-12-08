@@ -6,9 +6,7 @@ public sealed class MessagePackSerializerTests
     {
         Formatters.Register(registrar => registrar
             .AddFormatter(new TestItemFormatter<TestItem>())
-            .AddFormatter(new ListFormatter<TestItem>())
-            .AddFormatter(new TestItemFormatter<TestItemV2>(), version: 2)
-            .AddFormatter(new TestItemFormatter<TestItemV300>(), version: 300));
+            .AddFormatter(new ListFormatter<TestItem>()));
     }
 
     [Fact]
@@ -92,28 +90,12 @@ public sealed class MessagePackSerializerTests
     }
 
     [Fact]
-    public void Serialize_VersionTwo_WritesFixExt1Prefix()
-    {
-        AssertVersionPrefix<TestItemV2>([0xd4, 0x56, 0x02]);
-    }
-
-    [Fact]
-    public void Serialize_VersionAboveByte_WritesFixExt4Prefix()
-    {
-        AssertVersionPrefix<TestItemV300>([0xd6, 0x56, 0x00, 0x00, 0x01, 0x2c]);
-    }
-
-    [Fact]
-    public void Deserialize_VersionedEveryTruncation_ThrowsFormatException()
+    public void Deserialize_VersionPrefix_ThrowsFormatException()
     {
         var serializer = CreateSerializer();
-        var bytes = serializer.Serialize(new TestItemV2 { Id = "potion", Count = 70_000 });
+        byte[] prefixed = [0xd4, 0x56, 0x02, .. serializer.Serialize(new TestItem { Id = "a" })];
 
-        for (var length = 0; length < bytes.Length; length++)
-        {
-            var truncated = bytes.AsMemory(0, length);
-            Assert.Throws<FormatException>(() => serializer.Deserialize<TestItemV2>(truncated));
-        }
+        Assert.Throws<FormatException>(() => serializer.Deserialize<TestItem>(prefixed));
     }
 
     [Fact]
@@ -176,38 +158,9 @@ public sealed class MessagePackSerializerTests
         Assert.Throws<FormatException>(() => serializer.Deserialize<DataValue>(bytes));
     }
 
-    [Fact]
-    public void ReadVersion_VersionedData_ReturnsStoredVersion()
-    {
-        var serializer = CreateSerializer();
-
-        Assert.Equal(300, serializer.ReadVersion(serializer.Serialize(new TestItemV300 { Id = "a" })));
-        Assert.Equal(2, serializer.ReadVersion(serializer.Serialize(new TestItemV2 { Id = "a" })));
-    }
-
-    [Fact]
-    public void ReadVersion_DataWithoutVersion_ReturnsOne()
-    {
-        var serializer = CreateSerializer();
-
-        Assert.Equal(1, serializer.ReadVersion(serializer.Serialize(new TestItem { Id = "a" })));
-        Assert.Equal(1, serializer.ReadVersion(ReadOnlyMemory<byte>.Empty));
-    }
-
     private static MessagePackSerializer CreateSerializer()
     {
         return new MessagePackSerializer();
-    }
-
-    private static void AssertVersionPrefix<T>(byte[] prefix)
-        where T : TestItem, new()
-    {
-        var serializer = CreateSerializer();
-
-        var bytes = serializer.Serialize(new T { Id = "a" });
-
-        Assert.Equal(prefix, bytes.AsSpan(0, prefix.Length).ToArray());
-        Assert.Equal("a", serializer.Deserialize<T>(bytes)!.Id);
     }
 
     private class TestItem
@@ -370,13 +323,5 @@ public sealed class MessagePackSerializerTests
         {
             Write(ref writer, Read(ref reader));
         }
-    }
-
-    private sealed class TestItemV2 : TestItem
-    {
-    }
-
-    private sealed class TestItemV300 : TestItem
-    {
     }
 }

@@ -2,7 +2,7 @@
 
 namespace ConsoleApplication.Models;
 
-[Schema(version: 3)]
+[Schema]
 public sealed class PlayerSave
 {
     public string? Name;

@@ -3,9 +3,8 @@ using System.Text;
 
 namespace GroveGames.Serialization.Csv;
 
-internal struct CsvWriter : IDocumentWriter
+internal struct CsvWriter : IFormatWriter
 {
-    private static readonly byte[] s_versionPrefix = Encoding.ASCII.GetBytes("#v=");
     private static readonly byte[] s_true = Encoding.ASCII.GetBytes("true");
     private static readonly byte[] s_false = Encoding.ASCII.GetBytes("false");
 
@@ -24,18 +23,6 @@ internal struct CsvWriter : IDocumentWriter
         _headerWritten = false;
         _depth = 0;
         _column = 0;
-    }
-
-    public void BeginEnvelope(int version)
-    {
-        _output.Write(s_versionPrefix);
-        Utf8Formatter.TryFormat(version, _output.GetSpan(11), out var written);
-        _output.Advance(written);
-        _output.Write((byte)'\n');
-    }
-
-    public void EndEnvelope()
-    {
     }
 
     public void BeginArray(int count)

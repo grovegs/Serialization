@@ -27,52 +27,6 @@ internal struct JsonReader : IDocumentReader
         _first = 0;
     }
 
-    public bool TryReadEnvelope(out int version)
-    {
-        version = 1;
-        SkipWhitespace();
-
-        if (_position >= _end || _buffer[_position] != '{')
-        {
-            return false;
-        }
-
-        var position = _position;
-        var depth = _depth;
-        var first = _first;
-        ReadObjectStart();
-
-        if (!TryReadField(Envelope.Fields, out var field) || field != Envelope.VersionField)
-        {
-            _position = position;
-            _depth = depth;
-            _first = first;
-            return false;
-        }
-
-        version = ReadInt32();
-
-        if (version < 1)
-        {
-            throw Error($"version {version} is not valid");
-        }
-
-        if (!TryReadField(Envelope.Fields, out field) || field != Envelope.DataField)
-        {
-            throw Error("the envelope has no \"data\" after \"$v\"");
-        }
-
-        return true;
-    }
-
-    public void EndEnvelope()
-    {
-        while (TryReadField(Envelope.Fields, out _))
-        {
-            Skip();
-        }
-    }
-
     public void EndDocument()
     {
         SkipWhitespace();

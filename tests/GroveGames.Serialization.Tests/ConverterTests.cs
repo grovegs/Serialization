@@ -8,9 +8,7 @@ public sealed class ConverterTests
     {
         Formatters.Register(registrar => registrar
             .AddFormatter(new TestItemFormatter<TestItem>())
-            .AddFormatter(new ListFormatter<TestItem>())
-            .AddFormatter(new TestItemFormatter<TestItemV2>(), version: 2)
-            .AddMigration(new TestItemRenameAmount()));
+            .AddFormatter(new ListFormatter<TestItem>()));
     }
 
     [Fact]
@@ -38,29 +36,6 @@ public sealed class ConverterTests
 
         Assert.Equal("a", result![0].Id);
         Assert.Equal(1.5, result[0].Weight);
-    }
-
-    [Fact]
-    public void Convert_DataWithoutVersion_MigratesWhileConverting()
-    {
-        var json = new JsonSerializer();
-        var messagePack = new MessagePackSerializer();
-        var output = new ByteBuffer();
-
-        new Converter(json, messagePack).Convert<TestItemV2>(Encoding.UTF8.GetBytes("{\"id\":\"a\",\"amount\":4}"), output);
-        var result = messagePack.Deserialize<TestItemV2>(output.WrittenMemory);
-
-        Assert.Equal(4, result!.Count);
-    }
-
-    private sealed class TestItemRenameAmount : IMigration<TestItemV2>
-    {
-        public int FromVersion => 1;
-
-        public void Apply(DataValue root)
-        {
-            root.AsObject.Rename("amount", "count");
-        }
     }
 
     private class TestItem
@@ -138,9 +113,5 @@ public sealed class ConverterTests
         {
             Write(ref writer, Read(ref reader));
         }
-    }
-
-    private sealed class TestItemV2 : TestItem
-    {
     }
 }
