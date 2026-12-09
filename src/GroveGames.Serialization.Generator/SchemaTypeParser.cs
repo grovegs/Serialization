@@ -24,12 +24,9 @@ internal static class SchemaTypeParser
             return Model(ns, type, fullName, members, diagnostics, registered);
         }
 
-        if (!type.IsValueType && (type.IsAbstract || !HasParameterlessConstructor(type)))
-        {
-            diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.MissingConstructor, location, type.ToDisplayString()));
-        }
-
         ReportInheritedMembers(type, location, diagnostics);
+
+        var candidates = new List<Candidate>();
 
         foreach (var member in type.GetMembers())
         {
@@ -40,22 +37,12 @@ internal static class SchemaTypeParser
                 continue;
             }
 
-            ITypeSymbol memberType;
-
             if (member is IFieldSymbol field)
             {
-                if (field.IsConst)
+                if (!field.IsConst)
                 {
-                    continue;
+                    candidates.Add(new Candidate(member, field.Type, field.IsReadOnly ? MemberAccess.Constructor : MemberAccess.Assignment));
                 }
-
-                if (field.IsReadOnly)
-                {
-                    diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.MemberNotSaved, member.Locations.FirstOrDefault(), member.ToDisplayString(), "readonly fields cannot be read back; remove readonly or mark it [Ignore]"));
-                    continue;
-                }
-
-                memberType = field.Type;
             }
             else if (member is IPropertySymbol property)
             {
@@ -64,26 +51,36 @@ internal static class SchemaTypeParser
                     continue;
                 }
 
-                if (property.SetMethod == null || property.SetMethod.DeclaredAccessibility != Accessibility.Public)
+                var access = MemberAccess.Constructor;
+
+                if (property.SetMethod != null && property.SetMethod.DeclaredAccessibility == Accessibility.Public)
                 {
-                    diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.MemberNotSaved, member.Locations.FirstOrDefault(), member.ToDisplayString(), "it has no public setter; add one or mark it [Ignore]"));
-                    continue;
+                    access = property.SetMethod.IsInitOnly ? MemberAccess.Initializer : MemberAccess.Assignment;
                 }
 
-                if (property.SetMethod.IsInitOnly)
-                {
-                    diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.UnsupportedMember, member.Locations.FirstOrDefault(), member.ToDisplayString(), "init-only properties are not supported"));
-                    continue;
-                }
-
-                memberType = property.Type;
+                candidates.Add(new Candidate(member, property.Type, access));
             }
-            else
+        }
+
+        var constructor = FindConstructor(type, candidates);
+
+        if (type.IsAbstract || (constructor == null && !type.IsValueType && !HasParameterlessConstructor(type)))
+        {
+            diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.MissingConstructor, location, type.ToDisplayString()));
+        }
+
+        foreach (var candidate in candidates)
+        {
+            var member = candidate.Member;
+            var parameterIndex = constructor == null ? -1 : ParameterIndex(constructor, candidate);
+
+            if (candidate.Access == MemberAccess.Constructor && parameterIndex < 0)
             {
+                diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.MemberNotSaved, member.Locations.FirstOrDefault(), member.ToDisplayString(), $"it cannot be set when reading; give '{type.Name}' a constructor whose parameters match its members by name and type, make it settable or mark it [Ignore]"));
                 continue;
             }
 
-            var shape = TypeShapes.Create(memberType, compilation, out var error);
+            var shape = TypeShapes.Create(candidate.Type, compilation, out var error);
 
             if (shape == null)
             {
@@ -91,7 +88,7 @@ internal static class SchemaTypeParser
                 continue;
             }
 
-            AddRegisteredTypes(member, memberType, registered);
+            AddRegisteredTypes(member, candidate.Type, registered);
 
             var fieldName = FieldNames.ToCamelCase(member.Name);
 
@@ -103,7 +100,7 @@ internal static class SchemaTypeParser
                 }
             }
 
-            members.Add(new SchemaMemberModel(member.Name, fieldName, shape));
+            members.Add(new SchemaMemberModel(member.Name, fieldName, shape, parameterIndex, candidate.Access == MemberAccess.Initializer));
         }
 
         return Model(ns, type, fullName, members, diagnostics, registered);
@@ -162,6 +159,76 @@ internal static class SchemaTypeParser
         return ns.StartsWith("UnityEngine", StringComparison.Ordinal) || ns.StartsWith("Unity.Mathematics", StringComparison.Ordinal) || ns.StartsWith("GroveGames.", StringComparison.Ordinal);
     }
 
+    private static IMethodSymbol? FindConstructor(INamedTypeSymbol type, List<Candidate> candidates)
+    {
+        IMethodSymbol? best = null;
+
+        foreach (var constructor in type.InstanceConstructors)
+        {
+            if (constructor.Parameters.Length == 0 || constructor.IsImplicitlyDeclared || constructor.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                continue;
+            }
+
+            if (best != null && best.Parameters.Length >= constructor.Parameters.Length)
+            {
+                continue;
+            }
+
+            if (MatchesMembers(constructor, candidates))
+            {
+                best = constructor;
+            }
+        }
+
+        return best;
+    }
+
+    private static bool MatchesMembers(IMethodSymbol constructor, List<Candidate> candidates)
+    {
+        var setsConstructorMember = false;
+
+        foreach (var parameter in constructor.Parameters)
+        {
+            var matched = false;
+
+            foreach (var candidate in candidates)
+            {
+                if (parameter.RefKind == RefKind.None && Matches(parameter, candidate))
+                {
+                    matched = true;
+                    setsConstructorMember |= candidate.Access == MemberAccess.Constructor;
+                    break;
+                }
+            }
+
+            if (!matched)
+            {
+                return false;
+            }
+        }
+
+        return setsConstructorMember;
+    }
+
+    private static int ParameterIndex(IMethodSymbol constructor, Candidate candidate)
+    {
+        for (var i = 0; i < constructor.Parameters.Length; i++)
+        {
+            if (Matches(constructor.Parameters[i], candidate))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool Matches(IParameterSymbol parameter, Candidate candidate)
+    {
+        return string.Equals(parameter.Name, candidate.Member.Name, StringComparison.OrdinalIgnoreCase) && SymbolEqualityComparer.Default.Equals(parameter.Type, candidate.Type);
+    }
+
     private static bool HasParameterlessConstructor(INamedTypeSymbol type)
     {
         foreach (var constructor in type.InstanceConstructors)
@@ -186,5 +253,26 @@ internal static class SchemaTypeParser
         }
 
         return false;
+    }
+
+    private enum MemberAccess
+    {
+        Assignment,
+        Initializer,
+        Constructor
+    }
+
+    private readonly struct Candidate
+    {
+        public readonly ISymbol Member;
+        public readonly ITypeSymbol Type;
+        public readonly MemberAccess Access;
+
+        public Candidate(ISymbol member, ITypeSymbol type, MemberAccess access)
+        {
+            Member = member;
+            Type = type;
+            Access = access;
+        }
     }
 }

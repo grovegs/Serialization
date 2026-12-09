@@ -226,13 +226,16 @@ public sealed class SchemaGeneratorTests
     [InlineData("[Schema] public sealed class Big { public ulong Value; }", "GGS003")]
     [InlineData("[Schema] public sealed class Grid { public int[,] Cells; }", "GGS003")]
     [InlineData("[Schema] public sealed class Keyed { public System.Collections.Generic.Dictionary<int, int> Map; }", "GGS003")]
-    [InlineData("[Schema] public sealed class Frozen { public int Value { get; init; } }", "GGS003")]
     [InlineData("[Schema] public sealed class Located { public System.Uri Address; }", "GGS004")]
     [InlineData("[Schema] public sealed class NoDefault { public NoDefault(int value) { } }", "GGS006")]
+    [InlineData("[Schema] public sealed class WrongType { public readonly int Value; public WrongType(long value) { } }", "GGS006")]
+    [InlineData("[Schema] public sealed class Hidden { public readonly int Value; private Hidden(int value) { Value = value; } }", "GGS006")]
+    [InlineData("[Schema] public abstract class Shape { public readonly int Sides; public Shape(int sides) { Sides = sides; } }", "GGS006")]
     [InlineData("[Formatter] public sealed class NotAFormatter { }", "GGS008")]
     [InlineData("public sealed class Outer { [Formatter] private sealed class Hidden : IFormatter<int> { public void Write<TWriter>(ref TWriter writer, int value) where TWriter : struct, IFormatWriter { } public int Read<TReader>(ref TReader reader) where TReader : struct, IFormatReader => 0; public void Transcode<TReader, TWriter>(ref TReader reader, ref TWriter writer) where TReader : struct, IFormatReader where TWriter : struct, IFormatWriter { } } }", "GGS008")]
     [InlineData("[Schema] public sealed class Pair { } [Formatter] public sealed class PairFormatter2 : IFormatter<Pair> { public void Write<TWriter>(ref TWriter writer, Pair value) where TWriter : struct, IFormatWriter { } public Pair Read<TReader>(ref TReader reader) where TReader : struct, IFormatReader => null; public void Transcode<TReader, TWriter>(ref TReader reader, ref TWriter writer) where TReader : struct, IFormatReader where TWriter : struct, IFormatWriter { } }", "GGS012")]
     [InlineData("[Schema] public sealed class Locked { public readonly int Value; }", "GGS013")]
+    [InlineData("[Schema] public sealed class Partial { public readonly int Kept; public readonly int Lost; public Partial() { } public Partial(int kept) { Kept = kept; } }", "GGS013")]
     [InlineData("[Schema] public sealed class Bag { public System.Collections.Generic.List<int> Items { get; } = new(); }", "GGS013")]
     [InlineData("public class BaseRecord { public int Shared; } [Schema] public sealed class Child : BaseRecord { public int Own; }", "GGS013")]
     public void Generate_InvalidSchema_ReportsDiagnostic(string declarations, string id)
@@ -266,6 +269,102 @@ public sealed class SchemaGeneratorTests
 
         Assert.Empty(result.GeneratorDiagnostics);
         Assert.Empty(result.CompilationErrors);
+    }
+
+    [Fact]
+    public void Generate_ImmutableSchemas_ReadThroughConstructorAndInitializer()
+    {
+        var result = Run("""
+            using System.Collections.Generic;
+            using GroveGames.Serialization;
+
+            namespace System.Runtime.CompilerServices
+            {
+                internal static class IsExternalInit
+                {
+                }
+            }
+
+            namespace Game
+            {
+                [Schema]
+                public readonly struct Reward
+                {
+                    public readonly string Id;
+                    public readonly int Amount;
+
+                    public Reward(int amount, string id)
+                    {
+                        Id = id;
+                        Amount = amount;
+                    }
+                }
+
+                [Schema]
+                public sealed class Offer
+                {
+                    public readonly string Name;
+                    public List<Reward> Rewards;
+
+                    public Offer(string name)
+                    {
+                        Name = name;
+                    }
+
+                    public int Price { get; }
+
+                    public int @class { get; init; }
+
+                    public Offer(string name, int price)
+                    {
+                        Name = name;
+                        Price = price;
+                    }
+                }
+
+                [Schema]
+                public sealed class Settings
+                {
+                    public string Language { get; init; }
+                    public int Volume;
+                }
+            }
+            """);
+
+        Assert.Empty(result.GeneratorDiagnostics);
+        Assert.Empty(result.CompilationErrors);
+        Assert.Contains(result.GeneratedSources, source => source.Contains("var value = new global::Game.Reward(member1, member0);"));
+        Assert.Contains(result.GeneratedSources, source => source.Contains("var value = new global::Game.Offer(member0, member2) { @class = member3 };"));
+        Assert.Contains(result.GeneratedSources, source => source.Contains("var value = new global::Game.Settings() { Language = member0 };"));
+    }
+
+    [Fact]
+    public void Generate_ConstructorThatSetsNoReadonlyMember_KeepsParameterlessConstruction()
+    {
+        var result = Run("""
+            using GroveGames.Serialization;
+
+            namespace Game;
+
+            [Schema]
+            public sealed class Counter
+            {
+                public int Count;
+
+                public Counter()
+                {
+                }
+
+                public Counter(int count)
+                {
+                    Count = count;
+                }
+            }
+            """);
+
+        Assert.Empty(result.GeneratorDiagnostics);
+        Assert.Empty(result.CompilationErrors);
+        Assert.Contains(result.GeneratedSources, source => source.Contains("var value = new global::Game.Counter();"));
     }
 
     [Fact]

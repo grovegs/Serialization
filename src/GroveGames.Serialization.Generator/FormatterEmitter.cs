@@ -137,9 +137,36 @@ internal static class FormatterEmitter
 
     private static void EmitRead(CodeBuilder code, SchemaTypeModel model)
     {
+        var isConstructedAfterReading = false;
+
+        foreach (var member in model.Members)
+        {
+            isConstructedAfterReading |= member.ParameterIndex >= 0 || member.IsInitOnly;
+        }
+
         code.Open($"public {model.FullName} Read<TReader>(ref TReader reader) where TReader : struct, {Core}IFormatReader");
         code.Open($"if (reader.Peek() == {Core}TokenType.Null)").Line("reader.Skip();").Line("return default;").Close().Line();
-        code.Line($"var value = new {model.FullName}();");
+
+        if (isConstructedAfterReading)
+        {
+            for (var i = 0; i < model.Members.Count; i++)
+            {
+                var member = model.Members[i];
+                code.Line($"{member.Shape.TypeName} member{i} = default;");
+
+                if (IsAssignedWhenPresent(member))
+                {
+                    code.Line($"var isPresent{i} = false;");
+                }
+            }
+
+            code.Line();
+        }
+        else
+        {
+            code.Line($"var value = new {model.FullName}();");
+        }
+
         code.Line("reader.ReadObjectStart();");
         code.Line();
         code.Line("var index = -1;");
@@ -150,7 +177,13 @@ internal static class FormatterEmitter
         {
             var member = model.Members[i];
             code.Open($"case {i}:");
-            ReadValue(code, member.Shape, "value." + Identifier(member.MemberName), 0);
+            ReadValue(code, member.Shape, isConstructedAfterReading ? "member" + i : "value." + Identifier(member.MemberName), 0);
+
+            if (isConstructedAfterReading && IsAssignedWhenPresent(member))
+            {
+                code.Line($"isPresent{i} = true;");
+            }
+
             code.Line("break;");
             code.Close();
         }
@@ -161,8 +194,54 @@ internal static class FormatterEmitter
         code.Close();
         code.Close();
         code.Line();
+
+        if (isConstructedAfterReading)
+        {
+            EmitConstruction(code, model);
+        }
+
         code.Line("return value;");
         code.Close();
+    }
+
+    private static void EmitConstruction(CodeBuilder code, SchemaTypeModel model)
+    {
+        var arguments = new SortedDictionary<int, string>();
+        var initializers = new List<string>();
+
+        for (var i = 0; i < model.Members.Count; i++)
+        {
+            var member = model.Members[i];
+
+            if (member.ParameterIndex >= 0)
+            {
+                arguments.Add(member.ParameterIndex, "member" + i);
+            }
+            else if (member.IsInitOnly)
+            {
+                initializers.Add($"{Identifier(member.MemberName)} = member{i}");
+            }
+        }
+
+        var initializer = initializers.Count == 0 ? string.Empty : " { " + string.Join(", ", initializers) + " }";
+        code.Line($"var value = new {model.FullName}({string.Join(", ", arguments.Values)}){initializer};");
+
+        for (var i = 0; i < model.Members.Count; i++)
+        {
+            var member = model.Members[i];
+
+            if (IsAssignedWhenPresent(member))
+            {
+                code.Open($"if (isPresent{i})").Line($"value.{Identifier(member.MemberName)} = member{i};").Close();
+            }
+        }
+
+        code.Line();
+    }
+
+    private static bool IsAssignedWhenPresent(SchemaMemberModel member)
+    {
+        return member.ParameterIndex < 0 && !member.IsInitOnly;
     }
 
     private static void EmitTranscode(CodeBuilder code, SchemaTypeModel model)
