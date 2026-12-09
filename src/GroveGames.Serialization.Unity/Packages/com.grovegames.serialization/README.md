@@ -44,7 +44,32 @@ public sealed class PlayerSave
 }
 ```
 
-Every public field and every public property with a public getter and setter, declared on the type itself, is serialized under its camelCase name (`Gold` → `gold`, `URLPath` → `urlPath`), in declaration order. `[Ignore]` excludes a member. Readonly fields, properties without a public setter and members inherited from a base class are not saved, and the generator warns about each (GGS013).
+Every public field and every public property with a public getter and setter, declared on the type itself, is serialized under its camelCase name (`Gold` → `gold`, `URLPath` → `urlPath`), in declaration order. `[Ignore]` excludes a member. Members inherited from a base class are not saved, and the generator warns about each (GGS013).
+
+### Immutable Types
+
+A schema type can be immutable. Readonly fields and properties without a public setter are saved when the type has a public or internal constructor whose parameters match its members by name, ignoring case, and by type. Init-only properties are saved too.
+
+```csharp
+[Schema]
+public readonly struct Reward
+{
+    public readonly string? Id;
+    public readonly int Amount;
+
+    public Reward(string? id, int amount)
+    {
+        Id = id;
+        Amount = amount;
+    }
+}
+```
+
+- The constructor is used only when it sets at least one member that cannot be set another way; among several, the one with the most parameters is used. Otherwise the type is created with its parameterless constructor, as before.
+- Members the constructor does not take are set after it: init-only properties in the object initializer, other fields and properties by assignment.
+- A field missing from the data reaches a constructor parameter or an init-only property as the default of its type (`null`, `0`), not as the value a field initializer or the constructor would give it. An assigned member keeps that value.
+- A readonly field or get-only property that no constructor parameter matches is not saved, and the generator warns about it (GGS013).
+- Init-only properties need `System.Runtime.CompilerServices.IsExternalInit`, which netstandard2.1 and Unity do not have; declare it yourself there, or use readonly fields and a constructor.
 
 Supported member types: `bool`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `float`, `double`, `string`, enums, `Nullable<T>`, other `[Schema]` types (classes or structs), `List<T>`, `T[]`, `Dictionary<string, T>`, `DataValue`, `Guid`, `DateTime`, `DateTimeOffset` and `TimeSpan`. Any other type, such as Unity's `Vector3`, uses the formatter registered for it.
 
@@ -54,12 +79,12 @@ The generator also registers every schema type and a `ListFormatter<T>` for each
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GGS001     | Error    | Nested and generic types cannot be schema types                                                                                                                        |
 | GGS002     | Error    | Two members map to the same field name                                                                                                                                 |
-| GGS003     | Error    | A member type is not supported, including `ulong` and init-only setters                                                                                                |
+| GGS003     | Error    | A member type is not supported, including `ulong`                                                                                                                      |
 | GGS004     | Warning  | A member's type has no `[Schema]` and no `[Formatter]` in this assembly, and is not from a package that registers its own (UnityEngine, Unity.Mathematics, GroveGames) |
-| GGS006     | Error    | A schema class has no parameterless constructor                                                                                                                        |
+| GGS006     | Error    | A schema class is abstract, or has no parameterless constructor and no constructor whose parameters match its members                                                  |
 | GGS008     | Error    | A `[Formatter]` class is not a valid formatter                                                                                                                         |
 | GGS012     | Error    | A type has more than one formatter, including a `[Formatter]` for a generated `List<T>`                                                                                |
-| GGS013     | Warning  | A public member is not saved: readonly, no public setter, or inherited                                                                                                 |
+| GGS013     | Warning  | A public member is not saved: it is inherited, or it is readonly or has no public setter and no constructor parameter matches it                                       |
 
 ### Type Schemas
 
@@ -125,11 +150,11 @@ Any format can be read into a `DataValue` tree with `Deserialize<DataValue>`, ch
 
 ### Formats
 
-| Format      | Shape                            | Notes                                                                                                                                                           |
-| ----------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSON        | Objects keyed by camelCase names | `NaN` and infinities are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`. |
-| MessagePack | Maps keyed by name strings       | Floats are 32-bit (`0xca`), doubles 64-bit (`0xcb`).                                                                                                            |
-| CSV         | The root is a list of flat rows  | Nested objects and lists throw `NotSupportedException`. A leading UTF-8 byte order mark is skipped.                                                             |
+| Format      | Shape                            | Notes                                                                                               |
+| ----------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| JSON        | Objects keyed by camelCase names | `NaN` and infinities are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`.            |
+| MessagePack | Maps keyed by name strings       | Floats are 32-bit (`0xca`), doubles 64-bit (`0xcb`).                                                |
+| CSV         | The root is a list of flat rows  | Nested objects and lists throw `NotSupportedException`. A leading UTF-8 byte order mark is skipped. |
 
 Values: `int`, `long`, `float`, `double`, `bool`, `string`, nested objects, lists and `null`. Floats and doubles in JSON and CSV are written so they read back as the same value on every runtime, including Unity's.
 
