@@ -1,9 +1,9 @@
 # GroveGames.Serialization
 
-High-performance JSON, MessagePack and CSV serialization for .NET, Unity and Godot, with conversion between formats and versioned migrations.
+High-performance JSON, MessagePack and CSV serialization for .NET, Unity and Godot, with conversion between formats.
 
 [![Build Status](https://github.com/grovegs/Serialization/actions/workflows/release.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/release.yml)
-[![Tests](https://github.com/grovegs/Serialization/actions/workflows/tests.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/tests.yml)
+[![Checks](https://github.com/grovegs/Serialization/actions/workflows/checks.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/checks.yml)
 [![Latest Release](https://img.shields.io/github/v/release/grovegs/Serialization)](https://github.com/grovegs/Serialization/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/GroveGames.Serialization)](https://www.nuget.org/packages/GroveGames.Serialization)
 
@@ -14,9 +14,8 @@ High-performance JSON, MessagePack and CSV serialization for .NET, Unity and God
 - **Three formats, one model**: JSON, MessagePack and CSV read and write the same types through the same formatter.
 - **Zero-allocation serialization**: Writers are structs over a reusable `ByteBuffer`. Deserializing allocates only the resulting objects.
 - **Format conversion**: Convert JSON, MessagePack and CSV into each other without creating the objects.
-- **Versioned migrations**: Older data is upgraded step by step on load and on conversion. Data without a version counts as v1.
 - **Safe on corrupt data**: Malformed or truncated input throws `FormatException` and never reads out of range or overflows the stack.
-- **No configuration**: Formatters, versions and migrations register themselves the first time a type is used. Serializers need no setup, and finding a formatter is a static field read.
+- **No configuration**: Formatters register themselves the first time a type is used. Serializers need no setup, and finding a formatter is a static field read.
 - **Unity integration**: Formatters for Unity and Unity.Mathematics types, plus a GroveGames.DependencyInjection integration.
 
 ## .NET
@@ -32,7 +31,7 @@ dotnet add package GroveGames.Serialization
 Mark a type with `[Schema]` and the bundled source generator writes its formatter at compile time, with no reflection at runtime:
 
 ```csharp
-[Schema(version: 3)]
+[Schema]
 public sealed class PlayerSave
 {
     public string? Name;
@@ -49,7 +48,7 @@ Every public field and every public property with a public getter and setter, de
 
 Supported member types: `bool`, `byte`, `sbyte`, `short`, `ushort`, `int`, `uint`, `long`, `float`, `double`, `string`, enums, `Nullable<T>`, other `[Schema]` types (classes or structs), `List<T>`, `T[]`, `Dictionary<string, T>`, `DataValue`, `Guid`, `DateTime`, `DateTimeOffset` and `TimeSpan`. Any other type, such as Unity's `Vector3`, uses the formatter registered for it.
 
-The generator also registers every schema type with its version, a `ListFormatter<T>` for each, and every `IMigration<T>` for those types. Nothing needs to be called: the registration runs when the assembly starts. A generated list formatter is v1; for a versioned list root such as a CSV, register `ListFormatter<T>` with the version yourself and wrap each `IMigration<T>` in `ListMigration<T>`, which migrates every row.
+The generator also registers every schema type and a `ListFormatter<T>` for each. Nothing needs to be called: the registration runs when the assembly starts.
 
 | Diagnostic | Severity | Meaning                                                                                                                                                                |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,16 +56,10 @@ The generator also registers every schema type with its version, a `ListFormatte
 | GGS002     | Error    | Two members map to the same field name                                                                                                                                 |
 | GGS003     | Error    | A member type is not supported, including `ulong` and init-only setters                                                                                                |
 | GGS004     | Warning  | A member's type has no `[Schema]` and no `[Formatter]` in this assembly, and is not from a package that registers its own (UnityEngine, Unity.Mathematics, GroveGames) |
-| GGS005     | Error    | A migration for a schema type has no parameterless constructor                                                                                                         |
 | GGS006     | Error    | A schema class has no parameterless constructor                                                                                                                        |
-| GGS007     | Error    | A schema or formatter version is below 1                                                                                                                               |
 | GGS008     | Error    | A `[Formatter]` class is not a valid formatter                                                                                                                         |
-| GGS009     | Error    | A `[Schema(version: n)]` or `[Formatter(version: n)]` type has no migration in its assembly for a step below n (checked when every `FromVersion` is a constant)        |
-| GGS010     | Error    | Two migrations of one type start from the same version                                                                                                                 |
-| GGS011     | Error    | A migration starts at or past its type's version                                                                                                                       |
 | GGS012     | Error    | A type has more than one formatter, including a `[Formatter]` for a generated `List<T>`                                                                                |
 | GGS013     | Warning  | A public member is not saved: readonly, no public setter, or inherited                                                                                                 |
-| GGS014     | Warning  | A versioned schema type is used as a member, where its migrations do not run                                                                                           |
 
 ### Type Schemas
 
@@ -82,7 +75,7 @@ ulong fingerprint = schema.Fingerprint;
 
 ### Custom Formatters
 
-A type can also have a hand-written `IFormatter<T>`. Mark it with `[Formatter]`, or `[Formatter(version: 2)]` for a versioned type, and the generator registers it with its list formatter and its migrations:
+A type can also have a hand-written `IFormatter<T>`. Mark it with `[Formatter]` and the generator registers it with its list formatter:
 
 ```csharp
 [Formatter]
@@ -97,9 +90,9 @@ A formatter needs a parameterless constructor and must be public or internal. Se
 
 The generator writes the registration of each assembly's `[Schema]` types and `[Formatter]` classes at compile time, and runs it at startup: with `RuntimeInitializeOnLoadMethod` (and `InitializeOnLoadMethod` in the editor) when the assembly is compiled by Unity, and with a module initializer everywhere else. There is no reflection or assembly scanning. In Unity, a DLL that was compiled outside Unity is registered the first time one of its types is used, because Unity does not run module initializers on its own.
 
-`Formatters.Get<T>()`, `GetVersion<T>()` and `GetSchema<T>()` return what is registered for a type. Each type's registration is cached in a static field, so a lookup is a field read.
+`Formatters.Get<T>()` and `GetSchema<T>()` return what is registered for a type. Each type's registration is cached in a static field, so a lookup is a field read.
 
-Each type has exactly one formatter. Registering the same formatter class with the same version again, such as from a registration method that two startup hooks both call, does nothing. Registering a different formatter or version for a registered type throws, naming the type.
+Each type has exactly one formatter. Registering the same formatter class again, such as from a registration method that two startup hooks both call, does nothing. Registering a different formatter for a registered type throws, naming the type.
 
 ### Serializing
 
@@ -124,47 +117,17 @@ var toJson = new Converter(messagePack, json);
 byte[] jsonBytes = toJson.Convert<PlayerSave>(bytes);
 ```
 
-Older data is migrated while converting.
+### Versions
 
-### Versions and Migrations
+This package has no notion of versions or migrations: it maps a type to bytes and back, and what is written is only the value. That fits data whose reader and writer change together, such as a request and its response. Stored data, where a newer build reads what an older one wrote, is versioned and migrated by [GroveGames.Database](https://github.com/grovegs/Database).
 
-Each root type has a version, and the version is written with the value only when it is above 1:
-
-| Format      | Version 1 | Version 3                          |
-| ----------- | --------- | ---------------------------------- |
-| JSON        | the value | `{"$v":3,"data":{...}}`            |
-| MessagePack | the value | a 3-byte extension, then the value |
-| CSV         | the rows  | a `#v=3` first line, then the rows |
-
-Data without a version counts as v1, so data written before a type was versioned keeps loading. Older data is loaded into a `DataValue` tree, each migration from its version runs in order, and the result is read normally. Unreadable data throws `FormatException`: data from a newer version, a step with no migration, and a migration that throws (its exception is the inner exception).
-
-`ReadVersion(data)` on any serializer returns the version stored with the data, or 1 when it has none, without reading the value. Storage uses it to find values written by an older version and rewrite them once.
-
-```csharp
-public sealed class PlayerSaveXpToLevel : IMigration<PlayerSave>
-{
-    public int FromVersion => 2;
-
-    public void Apply(DataValue root)
-    {
-        var save = root.AsObject;
-        var xp = save.TryGetValue("xp", out var value) ? value.AsInt64 : 0;
-        save["level"] = (xp / 1000) + 1;
-        save.Remove("xp");
-    }
-}
-
-```
-
-Migrations for `[Schema]` types are registered by the generated method. Each needs a parameterless constructor.
-
-Versions belong to the root type. A change inside a nested type is migrated by the root type that contains it.
+Any format can be read into a `DataValue` tree with `Deserialize<DataValue>`, changed by field name and written back, which is what a migration works on.
 
 ### Formats
 
 | Format      | Shape                            | Notes                                                                                                                                                           |
 | ----------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSON        | Objects keyed by camelCase names | `NaN` and infinities are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`. A root object whose first key is `"$v"` is read as a version envelope. |
+| JSON        | Objects keyed by camelCase names | `NaN` and infinities are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`. |
 | MessagePack | Maps keyed by name strings       | Floats are 32-bit (`0xca`), doubles 64-bit (`0xcb`).                                                                                                            |
 | CSV         | The root is a list of flat rows  | Nested objects and lists throw `NotSupportedException`. A leading UTF-8 byte order mark is skipped.                                                             |
 
@@ -176,13 +139,12 @@ Values: `int`, `long`, `float`, `double`, `bool`, `string`, nested objects, list
 
 - **`ISerializer`**: `JsonSerializer`, `MessagePackSerializer` and `CsvSerializer`
 - **`IConverter`** / **`Converter`**: Converts data between two serializers without creating objects
-- **`Formatters`**: The formatter, version and schema registered for each type
+- **`Formatters`**: The formatter and schema registered for each type
 - **`[Formatter]`**: Registers a hand-written formatter
 - **`[Schema]`**: Generates a formatter, a `TypeSchema` and a registration method at compile time
 - **`IFormatter<T>`** / **`ISchemaFormatter<T>`**: Writes, reads and transcodes one type over any format; schema formatters also describe the type
 - **`TypeSchema`** / **`SchemaField`** / **`FieldType`**: Runtime description of a type's fields
-- **`IMigration<T>`**: Upgrades older data by field name
-- **`DataValue`** / **`DataObject`** / **`DataArray`**: A tagged value type and its containers, used by migrations and for schema-less data
+- **`DataValue`** / **`DataObject`** / **`DataArray`**: A tagged value type and its containers, for schema-less data and for changing data by field name
 - **`ListFormatter<T>`**: Formatter for a `List<T>` root
 - **`ByteBuffer`**: Growable, reusable `IBufferWriter<byte>`
 
@@ -221,7 +183,7 @@ Download the Godot addon from the [latest release](https://github.com/grovegs/Se
 - **Struct readers and writers**: Formatters are generic over `TWriter : struct, IFormatWriter` and `TReader : struct, IFormatReader`, so every per-value call is direct, including under IL2CPP.
 - **Pre-encoded names**: `FieldTable` stores field names as UTF-8, so writers never encode them and readers match them without allocating. Generated readers check the field after the previous one first, so fields in written order match in one comparison.
 - **Sized collections**: Lists are created with the element count when the format stores it, as MessagePack and CSV do.
-- **Fast path**: Data at the current version is read straight into the object. Only older data builds a `DataValue` tree, whose scalars are stored inline without allocating.
+- **No intermediate tree**: Data is read straight into the object. A `DataValue` tree is built only when you deserialize into `DataValue`, and its scalars are stored inline without allocating.
 - **Bounded nesting**: Readers stop at 63 levels of nesting and throw `FormatException`.
 
 ## Testing
