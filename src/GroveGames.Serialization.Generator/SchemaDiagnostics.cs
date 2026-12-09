@@ -19,7 +19,7 @@ internal static class SchemaDiagnostics
         "GGS004", "Member needs a formatter", "'{0}' has type '{1}', which has no [Schema] and no [Formatter] in this assembly, so saving it fails unless another assembly registers a formatter for it", Category, DiagnosticSeverity.Warning, true);
 
     public static readonly DiagnosticDescriptor MissingConstructor = new(
-        "GGS006", "Missing parameterless constructor", "'{0}' needs a parameterless constructor to be deserialized", Category, DiagnosticSeverity.Error, true);
+        "GGS006", "Missing constructor", "'{0}' needs a parameterless constructor, or a constructor whose parameters match its members by name and type, to be deserialized", Category, DiagnosticSeverity.Error, true);
 
     public static readonly DiagnosticDescriptor InvalidFormatter = new(
         "GGS008", "Invalid formatter", "Formatter '{0}' must be a public or internal, non-abstract, non-generic class or struct that implements IFormatter<T> once and has a parameterless constructor", Category, DiagnosticSeverity.Error, true);

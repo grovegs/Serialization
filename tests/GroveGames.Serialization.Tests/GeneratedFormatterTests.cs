@@ -81,6 +81,56 @@ public sealed class GeneratedFormatterTests
     }
 
     [Fact]
+    public void Serialize_ImmutableTypes_RoundTripThroughEveryBinaryFormat()
+    {
+        var value = new GeneratedImmutable("sword", [new GeneratedImmutablePoint(1, 2), new GeneratedImmutablePoint(3, 4)], 7) { Rarity = GeneratedRarity.Epic, Note = "kept" };
+
+        foreach (var serializer in new ISerializer[] { new JsonSerializer(), new MessagePackSerializer() })
+        {
+            var result = serializer.Deserialize<GeneratedImmutable>(serializer.Serialize(value))!;
+
+            Assert.Equal("sword", result.Name);
+            Assert.Equal(7, result.Level);
+            Assert.Equal(GeneratedRarity.Epic, result.Rarity);
+            Assert.Equal("kept", result.Note);
+            Assert.Equal(3, result.Points![1].X);
+            Assert.Equal(4, result.Points[1].Y);
+        }
+    }
+
+    [Fact]
+    public void Serialize_ImmutableType_WritesMembersInDeclarationOrder()
+    {
+        var json = new JsonSerializer();
+
+        var text = Encoding.UTF8.GetString(json.Serialize(new GeneratedImmutablePoint(1, 2)));
+
+        Assert.Equal("{\"x\":1,\"y\":2}", text);
+    }
+
+    [Fact]
+    public void Deserialize_ImmutableTypeWithMissingFields_UsesDefaultsAndKeepsAssignedMemberInitializers()
+    {
+        var json = new JsonSerializer();
+
+        var result = json.Deserialize<GeneratedImmutable>(Encoding.UTF8.GetBytes("{\"unknown\":true,\"level\":3}"))!;
+
+        Assert.Null(result.Name);
+        Assert.Null(result.Points);
+        Assert.Equal(3, result.Level);
+        Assert.Equal(GeneratedRarity.Common, result.Rarity);
+        Assert.Equal("initial", result.Note);
+    }
+
+    [Fact]
+    public void Deserialize_ImmutableTypeFromNull_ReturnsDefault()
+    {
+        var json = new JsonSerializer();
+
+        Assert.Null(json.Deserialize<GeneratedImmutable>(Encoding.UTF8.GetBytes("null")));
+    }
+
+    [Fact]
     public void Deserialize_OutOfRangeSmallInteger_ThrowsFormatException()
     {
         var json = new JsonSerializer();
@@ -151,6 +201,39 @@ public struct GeneratedPoint
 {
     public int X;
     public int Y;
+}
+
+[Schema]
+public readonly struct GeneratedImmutablePoint
+{
+    public readonly int X;
+    public readonly int Y;
+
+    public GeneratedImmutablePoint(int x, int y)
+    {
+        X = x;
+        Y = y;
+    }
+}
+
+[Schema]
+public sealed class GeneratedImmutable
+{
+    public readonly string? Name;
+    public readonly GeneratedImmutablePoint[]? Points;
+    public string? Note;
+
+    public GeneratedImmutable(string? name, GeneratedImmutablePoint[]? points, int level)
+    {
+        Name = name;
+        Points = points;
+        Level = level;
+        Note = "initial";
+    }
+
+    public int Level { get; }
+
+    public GeneratedRarity Rarity { get; init; }
 }
 
 [Schema]
