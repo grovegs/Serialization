@@ -2,6 +2,6 @@
 
 internal static class FormatterCache<T>
 {
-    public static TypeRegistration<T>? Registration;
+    public static IFormatter<T>? Formatter;
     public static bool AssembliesInitialized;
 }

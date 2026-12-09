@@ -14,7 +14,7 @@ internal static class ScratchBuffers
     [ThreadStatic]
     private static ByteBuffer? s_text;
 
-    // A serialize started from inside another one, such as by a formatter or a migration, gets its own buffer, so it
+    // A serialize started from inside another one, such as by a formatter, gets its own buffer, so it
     // cannot reset the output the outer call is still writing and back-patching.
     public static ByteBuffer RentOutput()
     {

@@ -36,23 +36,9 @@ internal static class FormatterParser
             diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.InvalidFormatter, location, name));
         }
 
-        var version = 1;
-        var attribute = context.Attributes[0];
-
-        if (attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is int value)
-        {
-            version = value;
-        }
-
-        if (version < 1)
-        {
-            diagnostics.Add(DiagnosticInfo.Create(SchemaDiagnostics.InvalidVersion, location, name, version.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        }
-
         return new FormatterModel(
             type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             formatter?.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) ?? string.Empty,
-            version,
             new EquatableArray<DiagnosticInfo>([.. diagnostics]));
     }
 

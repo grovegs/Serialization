@@ -30,7 +30,7 @@ internal static class RegistrationEmitter
         return builder.Append("FormatterRegistration").ToString();
     }
 
-    public static string Emit(TargetModel target, IReadOnlyList<SchemaTypeModel> schemas, IReadOnlyList<FormatterModel> formatters, IReadOnlyList<MigrationModel> migrations)
+    public static string Emit(TargetModel target, IReadOnlyList<SchemaTypeModel> schemas, IReadOnlyList<FormatterModel> formatters)
     {
         var name = ClassName(target.AssemblyName);
         var code = new CodeBuilder();
@@ -85,19 +85,14 @@ internal static class RegistrationEmitter
 
         foreach (var schema in schemas)
         {
-            code.Line($"registrar.AddFormatter({schema.FormatterFullName}.Instance, {schema.Version});");
+            code.Line($"registrar.AddFormatter({schema.FormatterFullName}.Instance);");
             code.Line($"registrar.AddFormatter(new global::GroveGames.Serialization.ListFormatter<{schema.FullName}>());");
         }
 
         foreach (var formatter in formatters)
         {
-            code.Line($"registrar.AddFormatter(new {formatter.FullName}(), {formatter.Version});");
+            code.Line($"registrar.AddFormatter(new {formatter.FullName}());");
             code.Line($"registrar.AddFormatter(new global::GroveGames.Serialization.ListFormatter<{formatter.TargetFullName}>());");
-        }
-
-        foreach (var migration in migrations)
-        {
-            code.Line($"registrar.AddMigration(new {migration.FullName}());");
         }
 
         code.Close();

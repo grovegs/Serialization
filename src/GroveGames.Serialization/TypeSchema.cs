@@ -7,13 +7,11 @@ public sealed class TypeSchema
 
     private readonly SchemaField[] _fields;
     private readonly Type _type;
-    private readonly int _version;
     private readonly ulong _fingerprint;
 
-    public TypeSchema(Type type, int version, params SchemaField[] fields)
+    public TypeSchema(Type type, params SchemaField[] fields)
     {
         ArgumentNullException.ThrowIfNull(type);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
         ArgumentNullException.ThrowIfNull(fields);
 
         for (var i = 0; i < fields.Length; i++)
@@ -28,14 +26,11 @@ public sealed class TypeSchema
         }
 
         _type = type;
-        _version = version;
         _fields = fields;
         _fingerprint = ComputeFingerprint(fields);
     }
 
     public Type Type => _type;
-
-    public int Version => _version;
 
     public IReadOnlyList<SchemaField> Fields => _fields;
 

@@ -29,7 +29,7 @@ internal static class FormatterEmitter
         code.Open($"internal sealed class {model.FormatterName} : {Core}ISchemaFormatter<{model.FullName}>");
         code.Line($"public static readonly {model.FormatterName} Instance = new {model.FormatterName}();");
         code.Line($"private static readonly {Core}FieldTable s_fields = new {Core}FieldTable({FieldNameList(model)});");
-        code.Line($"private static readonly {Core}TypeSchema s_schema = new {Core}TypeSchema(typeof({model.FullName}), {model.Version}{SchemaFieldList(model)});");
+        code.Line($"private static readonly {Core}TypeSchema s_schema = new {Core}TypeSchema(typeof({model.FullName}){SchemaFieldList(model)});");
 
         if (usesDataValue)
         {

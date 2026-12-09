@@ -9,9 +9,7 @@ public sealed class JsonSerializerTests
     {
         Formatters.Register(registrar => registrar
             .AddFormatter(new TestItemFormatter())
-            .AddFormatter(new TestSaveFormatter(), version: 3)
-            .AddMigration(new TestSaveRenameCoins())
-            .AddMigration(new TestSaveXpToLevel()));
+            .AddFormatter(new TestSaveFormatter()));
     }
 
     [Fact]
@@ -122,16 +120,6 @@ public sealed class JsonSerializerTests
     }
 
     [Fact]
-    public void Serialize_VersionedType_WritesEnvelope()
-    {
-        var serializer = CreateSerializer();
-
-        var json = Encoding.UTF8.GetString(serializer.Serialize(new TestSave { Name = "hero", Level = 2, Gold = 3 }));
-
-        Assert.Equal("{\"$v\":3,\"data\":{\"name\":\"hero\",\"level\":2,\"gold\":3}}", json);
-    }
-
-    [Fact]
     public void Serialize_DataObjectFieldNeedingEscapes_WritesValidJson()
     {
         var serializer = CreateSerializer();
@@ -144,19 +132,10 @@ public sealed class JsonSerializerTests
     }
 
     [Fact]
-    public void ReadVersion_Envelope_ReturnsStoredVersion()
-    {
-        var serializer = CreateSerializer();
-
-        Assert.Equal(3, serializer.ReadVersion(serializer.Serialize(new TestSave { Name = "hero" })));
-        Assert.Equal(1, serializer.ReadVersion(Encoding.UTF8.GetBytes("{\"name\":\"hero\"}")));
-    }
-
-    [Fact]
     public void Deserialize_FieldsOutOfOrder_ReadsEveryField()
     {
         var serializer = CreateSerializer();
-        var json = "{\"$v\":3,\"data\":{\"gold\":3,\"level\":2,\"name\":\"hero\"}}";
+        var json = "{\"gold\":3,\"level\":2,\"name\":\"hero\"}";
 
         var result = serializer.Deserialize<TestSave>(Encoding.UTF8.GetBytes(json));
 
@@ -166,7 +145,7 @@ public sealed class JsonSerializerTests
     }
 
     [Fact]
-    public void Deserialize_VersionedType_RoundTrips()
+    public void Deserialize_Save_RoundTrips()
     {
         var serializer = CreateSerializer();
 
@@ -175,51 +154,6 @@ public sealed class JsonSerializerTests
         Assert.Equal("hero", result!.Name);
         Assert.Equal(9, result.Level);
         Assert.Equal(long.MaxValue, result.Gold);
-    }
-
-    [Fact]
-    public void Deserialize_DataWithoutVersion_MigratesFromVersionOne()
-    {
-        var serializer = CreateSerializer();
-        var json = "{\"name\":\"hero\",\"xp\":4500,\"coins\":30}";
-
-        var result = serializer.Deserialize<TestSave>(Encoding.UTF8.GetBytes(json));
-
-        Assert.Equal("hero", result!.Name);
-        Assert.Equal(5, result.Level);
-        Assert.Equal(30, result.Gold);
-    }
-
-    [Fact]
-    public void Deserialize_OlderEnvelope_RunsRemainingMigrations()
-    {
-        var serializer = CreateSerializer();
-        var json = "{\"$v\":2,\"data\":{\"name\":\"hero\",\"xp\":4500,\"gold\":30}}";
-
-        var result = serializer.Deserialize<TestSave>(Encoding.UTF8.GetBytes(json));
-
-        Assert.Equal(5, result!.Level);
-        Assert.Equal(30, result.Gold);
-    }
-
-    [Fact]
-    public void Deserialize_NewerEnvelope_ThrowsFormatException()
-    {
-        var serializer = CreateSerializer();
-
-        Assert.Throws<FormatException>(() => serializer.Deserialize<TestSave>(Encoding.UTF8.GetBytes("{\"$v\":4,\"data\":{}}")));
-    }
-
-    [Theory]
-    [InlineData("{\"$v\":0,\"data\":{}}")]
-    [InlineData("{\"$v\":3,\"data\":{}}{}")]
-    [InlineData("{\"$v\":3}")]
-    [InlineData("{\"$v\":\"3\",\"data\":{}}")]
-    public void Deserialize_MalformedEnvelope_ThrowsFormatException(string json)
-    {
-        var serializer = CreateSerializer();
-
-        Assert.Throws<FormatException>(() => serializer.Deserialize<TestSave>(Encoding.UTF8.GetBytes(json)));
     }
 
     [Fact]
@@ -405,29 +339,6 @@ public sealed class JsonSerializerTests
             where TWriter : struct, IFormatWriter
         {
             Write(ref writer, Read(ref reader));
-        }
-    }
-
-    private sealed class TestSaveRenameCoins : IMigration<TestSave>
-    {
-        public int FromVersion => 1;
-
-        public void Apply(DataValue root)
-        {
-            root.AsObject.Rename("coins", "gold");
-        }
-    }
-
-    private sealed class TestSaveXpToLevel : IMigration<TestSave>
-    {
-        public int FromVersion => 2;
-
-        public void Apply(DataValue root)
-        {
-            var save = root.AsObject;
-            var xp = save.TryGetValue("xp", out var value) ? value.AsInt64 : 0;
-            save["level"] = (xp / 1000) + 1;
-            save.Remove("xp");
         }
     }
 }

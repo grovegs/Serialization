@@ -22,22 +22,6 @@ public sealed class MessagePackSerializer : ISerializer, IFormat
         return ((IFormat)this).Deserialize<T>(data);
     }
 
-    public int ReadVersion(ReadOnlyMemory<byte> data)
-    {
-        var stack = RentStack();
-
-        try
-        {
-            var reader = new MessagePackReader(data, stack);
-            reader.TryReadEnvelope(out var version);
-            return version;
-        }
-        finally
-        {
-            ReturnStack(stack);
-        }
-    }
-
     void IFormat.Serialize<T>(T? value, ByteBuffer output) where T : default
     {
         var stack = RentStack();
@@ -45,7 +29,7 @@ public sealed class MessagePackSerializer : ISerializer, IFormat
         try
         {
             var writer = new MessagePackWriter(output, stack);
-            Pipeline.Write(ref writer, value);
+            Formatters.Get<T>().Write(ref writer, value);
         }
         finally
         {

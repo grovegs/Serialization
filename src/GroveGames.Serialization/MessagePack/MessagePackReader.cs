@@ -5,7 +5,6 @@ namespace GroveGames.Serialization.MessagePack;
 
 internal struct MessagePackReader : IDocumentReader
 {
-    private const byte VersionExtension = 0x56;
 
     private readonly byte[] _buffer;
     private readonly int _end;
@@ -21,55 +20,6 @@ internal struct MessagePackReader : IDocumentReader
         _end = input.End;
         _stack = stack;
         _depth = 0;
-    }
-
-    public bool TryReadEnvelope(out int version)
-    {
-        version = 1;
-
-        if (_position >= _end)
-        {
-            return false;
-        }
-
-        var header = _buffer[_position];
-
-        if (header == 0xd4)
-        {
-            Need(3);
-            ExpectVersionExtension(_buffer[_position + 1]);
-            version = _buffer[_position + 2];
-            _position += 3;
-        }
-        else if (header == 0xd6)
-        {
-            Need(6);
-            ExpectVersionExtension(_buffer[_position + 1]);
-            var stored = BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(_buffer, _position + 2, 4));
-
-            if (stored > int.MaxValue)
-            {
-                throw Error($"version {stored} is not valid");
-            }
-
-            version = (int)stored;
-            _position += 6;
-        }
-        else
-        {
-            return false;
-        }
-
-        if (version < 1)
-        {
-            throw Error($"version {version} is not valid");
-        }
-
-        return true;
-    }
-
-    public readonly void EndEnvelope()
-    {
     }
 
     public void EndDocument()
@@ -362,14 +312,6 @@ internal struct MessagePackReader : IDocumentReader
     public void Skip()
     {
         SkipValue(_depth);
-    }
-
-    private void ExpectVersionExtension(byte type)
-    {
-        if (type != VersionExtension)
-        {
-            throw Error($"unsupported extension type {type}");
-        }
     }
 
     private FormatException Error(string message)

@@ -11,59 +11,13 @@ public sealed class FormattersTests
     }
 
     [Fact]
-    public void AddFormatter_ZeroVersion_ThrowsArgumentOutOfRangeException()
+    public void Register_Formatter_IsReturned()
     {
-        var registrar = new FormatterRegistrar();
+        var formatter = new TestSaveFormatter<RegisteredSave>();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => registrar.AddFormatter(new TestSaveFormatter<TestSave>(), version: 0));
-    }
+        Formatters.Register(registrar => registrar.AddFormatter(formatter));
 
-    [Fact]
-    public void Register_MigrationWithoutFormatter_ThrowsInvalidOperationException()
-    {
-        Assert.Throws<InvalidOperationException>(() => Formatters.Register(registrar => registrar.AddMigration(new TestSaveRenameCoins<MigrationOnlySave>())));
-    }
-
-    [Fact]
-    public void Register_MigrationFromCurrentVersion_ThrowsAndRegistersNothing()
-    {
-        Assert.Throws<InvalidOperationException>(() => Formatters.Register(registrar => registrar
-            .AddFormatter(new TestSaveFormatter<CurrentVersionSave>(), version: 1)
-            .AddMigration(new TestSaveRenameCoins<CurrentVersionSave>())));
-
-        Assert.False(Formatters.TryGet<CurrentVersionSave>(out _));
-    }
-
-    [Fact]
-    public void Register_TwoMigrationsFromSameVersion_ThrowsInvalidOperationException()
-    {
-        Assert.Throws<InvalidOperationException>(() => Formatters.Register(registrar => registrar
-            .AddFormatter(new TestSaveFormatter<TwoMigrationsSave>(), version: 2)
-            .AddMigration(new TestSaveRenameCoins<TwoMigrationsSave>())
-            .AddMigration(new TestSaveRenameCoins<TwoMigrationsSave>())));
-    }
-
-    [Fact]
-    public void Deserialize_MigrationThrows_ThrowsFormatExceptionWithCause()
-    {
-        Formatters.Register(registrar => registrar
-            .AddFormatter(new TestSaveFormatter<BrokenMigrationSave>(), version: 2)
-            .AddMigration(new FakeThrowingMigration<BrokenMigrationSave>()));
-
-        var exception = Assert.Throws<FormatException>(() => new JsonSerializer().Deserialize<BrokenMigrationSave>(System.Text.Encoding.UTF8.GetBytes("{}")));
-
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
-    }
-
-    [Fact]
-    public void Register_Formatter_IsReturnedWithVersion()
-    {
-        var formatter = new TestSaveFormatter<VersionedSave>();
-
-        Formatters.Register(registrar => registrar.AddFormatter(formatter, version: 3));
-
-        Assert.Same(formatter, Formatters.Get<VersionedSave>());
-        Assert.Equal(3, Formatters.GetVersion<VersionedSave>());
+        Assert.Same(formatter, Formatters.Get<RegisteredSave>());
     }
 
     [Fact]
@@ -79,23 +33,14 @@ public sealed class FormattersTests
     }
 
     [Fact]
-    public void Register_SameFormatterAndVersionTwice_KeepsFirstRegistration()
+    public void Register_SameFormatterTwice_KeepsFirstRegistration()
     {
         var first = new TestSaveFormatter<RepeatedSave>();
-        Formatters.Register(registrar => registrar.AddFormatter(first, version: 2));
+        Formatters.Register(registrar => registrar.AddFormatter(first));
 
-        Formatters.Register(registrar => registrar.AddFormatter(new TestSaveFormatter<RepeatedSave>(), version: 2));
+        Formatters.Register(registrar => registrar.AddFormatter(new TestSaveFormatter<RepeatedSave>()));
 
         Assert.Same(first, Formatters.Get<RepeatedSave>());
-        Assert.Equal(2, Formatters.GetVersion<RepeatedSave>());
-    }
-
-    [Fact]
-    public void Register_SameFormatterWithOtherVersion_ThrowsInvalidOperationException()
-    {
-        Formatters.Register(registrar => registrar.AddFormatter(new TestSaveFormatter<ReversionedSave>()));
-
-        Assert.Throws<InvalidOperationException>(() => Formatters.Register(registrar => registrar.AddFormatter(new TestSaveFormatter<ReversionedSave>(), version: 2)));
     }
 
     [Fact]
@@ -105,11 +50,11 @@ public sealed class FormattersTests
         Action<FormatterRegistrar> configure = registrar =>
         {
             attempts++;
-            registrar.AddFormatter(new TestSaveFormatter<RetriedSave>(), version: attempts);
+            registrar.AddFormatter(new TestSaveFormatter<RetriedSave>());
 
             if (attempts == 1)
             {
-                registrar.AddMigration(new TestSaveRenameCoins<RetriedSave>());
+                registrar.AddFormatter(new TestSaveFormatter<RetriedSave>());
             }
         };
         Assert.Throws<InvalidOperationException>(() => Formatters.Register(configure));
@@ -131,7 +76,6 @@ public sealed class FormattersTests
     {
         Assert.True(Formatters.TryGet<GeneratedSample>(out _));
         Assert.True(Formatters.TryGet<List<GeneratedSample>>(out _));
-        Assert.Equal(2, Formatters.GetVersion<GeneratedChild>());
         Assert.NotNull(Formatters.GetSchema<GeneratedSample>());
     }
 
@@ -149,24 +93,9 @@ public sealed class FormattersTests
 
     private class TestSave
     {
-        public string? Name;
-        public int Level;
-        public long Gold;
     }
 
-    private sealed class MigrationOnlySave : TestSave
-    {
-    }
-
-    private sealed class CurrentVersionSave : TestSave
-    {
-    }
-
-    private sealed class TwoMigrationsSave : TestSave
-    {
-    }
-
-    private sealed class VersionedSave : TestSave
+    private sealed class RegisteredSave : TestSave
     {
     }
 
@@ -187,14 +116,6 @@ public sealed class FormattersTests
     }
 
     private sealed class RetriedSave : TestSave
-    {
-    }
-
-    private sealed class ReversionedSave : TestSave
-    {
-    }
-
-    private sealed class BrokenMigrationSave : TestSave
     {
     }
 
@@ -239,28 +160,6 @@ public sealed class FormattersTests
             where TWriter : struct, IFormatWriter
         {
             Write(ref writer, Read(ref reader));
-        }
-    }
-
-    private sealed class TestSaveRenameCoins<T> : IMigration<T>
-        where T : TestSave
-    {
-        public int FromVersion => 1;
-
-        public void Apply(DataValue root)
-        {
-            root.AsObject.Rename("coins", "gold");
-        }
-    }
-
-    private sealed class FakeThrowingMigration<T> : IMigration<T>
-        where T : TestSave
-    {
-        public int FromVersion => 1;
-
-        public void Apply(DataValue root)
-        {
-            throw new InvalidOperationException("broken migration");
         }
     }
 }

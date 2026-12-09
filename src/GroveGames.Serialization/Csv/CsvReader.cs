@@ -7,8 +7,6 @@ internal struct CsvReader : IDocumentReader
 {
     private readonly string[] _headers;
     private readonly List<string[]> _rows;
-    private readonly int _version;
-    private readonly bool _hasVersionLine;
     private int _row;
     private int _column;
     private int _depth;
@@ -24,35 +22,11 @@ internal struct CsvReader : IDocumentReader
         }
 
         var records = Parse(Encoding.UTF8.GetString(span));
-        _version = 1;
-        _hasVersionLine = false;
-
-        if (records.Count > 0 && records[0][0].StartsWith("#v=", StringComparison.Ordinal))
-        {
-            if (!int.TryParse(records[0][0].Substring(3), NumberStyles.None, CultureInfo.InvariantCulture, out _version) || _version < 1)
-            {
-                throw new FormatException($"CSV version line '{records[0][0]}' is not valid.");
-            }
-
-            records.RemoveAt(0);
-            _hasVersionLine = true;
-        }
-
         _headers = records.Count > 0 ? records[0] : [];
         _rows = records.Count > 1 ? records.GetRange(1, records.Count - 1) : [];
         _row = -1;
         _column = -1;
         _depth = 0;
-    }
-
-    public readonly bool TryReadEnvelope(out int version)
-    {
-        version = _version;
-        return _hasVersionLine;
-    }
-
-    public readonly void EndEnvelope()
-    {
     }
 
     public readonly void EndDocument()

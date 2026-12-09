@@ -26,8 +26,8 @@
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageIcon>Icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>High-performance JSON, MessagePack and CSV serialization with format conversion and versioned migrations</Description>
-    <PackageTags>serialization;json;messagepack;csv;migration;unity;godot</PackageTags>
+    <Description>High-performance JSON, MessagePack and CSV serialization with format conversion</Description>
+    <PackageTags>serialization;json;messagepack;csv;unity;godot</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -3,9 +3,8 @@ using System.Text;
 
 namespace GroveGames.Serialization.MessagePack;
 
-internal struct MessagePackWriter : IDocumentWriter
+internal struct MessagePackWriter : IFormatWriter
 {
-    private const byte VersionExtension = 0x56;
 
     private readonly ByteBuffer _output;
     private readonly MessagePackStack _stack;
@@ -16,27 +15,6 @@ internal struct MessagePackWriter : IDocumentWriter
         _output = output;
         _stack = stack;
         _depth = 0;
-    }
-
-    public readonly void BeginEnvelope(int version)
-    {
-        if (version <= byte.MaxValue)
-        {
-            var span = _output.Take(3);
-            span[0] = 0xd4;
-            span[1] = VersionExtension;
-            span[2] = (byte)version;
-            return;
-        }
-
-        var wide = _output.Take(6);
-        wide[0] = 0xd6;
-        wide[1] = VersionExtension;
-        BinaryPrimitives.WriteUInt32BigEndian(wide.Slice(2), (uint)version);
-    }
-
-    public readonly void EndEnvelope()
-    {
     }
 
     public void BeginObject(int fieldCount)

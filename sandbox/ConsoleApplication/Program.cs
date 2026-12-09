@@ -33,10 +33,11 @@ public static class Program
         Console.WriteLine($"CSV rows:\n{Encoding.UTF8.GetString(csv.Serialize(save.Items))}");
 
         var item = json.Serialize(new Item { Id = "shield", Count = 1 });
-        Console.WriteLine($"v1 item has no version: {Encoding.UTF8.GetString(item)}");
+        Console.WriteLine($"Item: {Encoding.UTF8.GetString(item)}");
 
-        var oldSave = Encoding.UTF8.GetBytes("{\"name\":\"Veteran\",\"xp\":7200,\"coins\":90}");
-        var migrated = json.Deserialize<PlayerSave>(oldSave)!;
-        Console.WriteLine($"Save without a version is v1, migrated to v3: {migrated.Name}, level {migrated.Level}, gold {migrated.Gold}");
+        var tree = json.Deserialize<DataValue>(Encoding.UTF8.GetBytes("{\"name\":\"Veteran\",\"coins\":90}"));
+        tree.AsObject.Rename("coins", "gold");
+        var renamed = json.Deserialize<PlayerSave>(json.Serialize(tree))!;
+        Console.WriteLine($"Changed by field name through a DataValue: {renamed.Name}, gold {renamed.Gold}");
     }
 }
