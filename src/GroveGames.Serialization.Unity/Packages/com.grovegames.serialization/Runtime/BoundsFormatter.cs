@@ -1,7 +1,9 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace GroveGames.Serialization.Unity
 {
+    [NoAutoStaticsCleanup]
     public sealed class BoundsFormatter : IFormatter<Bounds>
     {
         private static readonly FieldTable s_fields = new("center", "size");

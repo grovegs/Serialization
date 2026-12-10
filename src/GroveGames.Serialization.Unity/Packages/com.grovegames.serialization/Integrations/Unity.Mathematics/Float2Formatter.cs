@@ -1,7 +1,9 @@
 using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
 
 namespace GroveGames.Serialization.Unity
 {
+    [NoAutoStaticsCleanup]
     public sealed class Float2Formatter : IFormatter<float2>
     {
         private static readonly FieldTable s_fields = new("x", "y");

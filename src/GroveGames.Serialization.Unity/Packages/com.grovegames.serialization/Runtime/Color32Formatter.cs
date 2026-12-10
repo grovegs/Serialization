@@ -1,8 +1,10 @@
 using System;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace GroveGames.Serialization.Unity
 {
+    [NoAutoStaticsCleanup]
     public sealed class Color32Formatter : IFormatter<Color32>
     {
         private static readonly FieldTable s_fields = new("r", "g", "b", "a");
