@@ -1,7 +1,9 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace GroveGames.Serialization.Unity
 {
+    [NoAutoStaticsCleanup]
     public sealed class Vector4Formatter : IFormatter<Vector4>
     {
         private static readonly FieldTable s_fields = new("x", "y", "z", "w");

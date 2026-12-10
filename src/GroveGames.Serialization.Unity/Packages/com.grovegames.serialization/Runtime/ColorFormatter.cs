@@ -1,7 +1,9 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace GroveGames.Serialization.Unity
 {
+    [NoAutoStaticsCleanup]
     public sealed class ColorFormatter : IFormatter<Color>
     {
         private static readonly FieldTable s_fields = new("r", "g", "b", "a");
