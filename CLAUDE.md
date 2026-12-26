@@ -19,6 +19,8 @@ dotnet pack -c Release
 - When no official package exists, write polyfills in `Polyfills/` using C# 14 extension members
 - Follow `.editorconfig` naming: `_camelCase` for private fields, `s_camelCase` for static, `IPascalCase` for interfaces
 - Seal implementation classes unless designed for inheritance
+- One top-level type per file, named after the type, in tests and sandboxes too
+- No primary constructors: keep state in private `_camelCase` fields assigned in a normal constructor
 - Interface-first design for public APIs
 - Use readonly for fields that don't change after construction
 - Use ArgumentNullException.ThrowIfNull(), ArgumentOutOfRangeException.ThrowIfGreaterThan(), and ObjectDisposedException.ThrowIf() for validation
@@ -125,7 +127,7 @@ Settled decisions. Ask before changing any of them.
 - For each `[Schema]` type it emits an internal `{Type}Formatter : ISchemaFormatter<T>` with a static `Instance`, so recursive types work. Nested schema types are called directly; other types go through `Formatters.Get<T>()`.
 - It emits one internal static `{AssemblyName}FormatterRegistration` per assembly that registers every schema type and every `[Formatter]` class, and a `ListFormatter<T>` for each. When the compilation references `UnityEngine.RuntimeInitializeOnLoadMethodAttribute`, its `Register` method is marked with it (`SubsystemRegistration`), plus `UnityEditor.InitializeOnLoadMethod` when available; otherwise it is a `[ModuleInitializer]`, with an internal polyfill of the attribute when the target lacks it. Registering the same formatter type again does nothing, so entering play mode without a domain reload does not register twice. Registration problems the generator can see (two formatters for one type, including a `[Formatter]` for a generated `List<T>`) are compile errors, because a failed registration drops every formatter of the assembly.
 - Generated code uses `#nullable disable`, block namespaces and `global::` names, and has no comments, so it compiles under Unity's C# version.
-- Models in the generator are equatable records over `EquatableArray<T>`, never Roslyn symbols, to keep the pipeline cacheable.
+- Models in the generator are records, with explicit fields and a normal constructor, over `EquatableArray<T>` so they compare by value, never Roslyn symbols, to keep the pipeline cacheable.
 
 ## Unity Package
 
