@@ -19,12 +19,4 @@ namespace GroveGames.Serialization.Unity.Editor.Tests
             Assert.AreEqual(FieldTypeKind.Object, Formatters.GetSchema<GeneratedUnitySample>().Fields[1].Type.Kind);
         }
     }
-
-    [Schema]
-    public sealed class GeneratedUnitySample
-    {
-        public string Name;
-        public Vector3 Position;
-        public int Count;
-    }
 }

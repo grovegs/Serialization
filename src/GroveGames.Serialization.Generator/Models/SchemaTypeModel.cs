@@ -1,17 +1,25 @@
 ﻿namespace GroveGames.Serialization.Generator.Models;
 
-internal sealed record SchemaTypeModel(
-    string Namespace,
-    string Name,
-    string FullName,
-    bool IsValueType,
-    EquatableArray<SchemaMemberModel> Members,
-    EquatableArray<DiagnosticInfo> Diagnostics,
-    LocationInfo? Location,
-    EquatableArray<RegisteredMemberModel> RegisteredMembers)
+internal sealed record SchemaTypeModel
 {
-    public string FormatterName => Name + "Formatter";
+    private readonly string _namespace;
+    private readonly string _name;
+    private readonly string _fullName;
+    private readonly bool _isValueType;
+    private readonly EquatableArray<SchemaMemberModel> _members;
+    private readonly EquatableArray<DiagnosticInfo> _diagnostics;
+    private readonly LocationInfo? _location;
+    private readonly EquatableArray<RegisteredMemberModel> _registeredMembers;
 
+    public string Namespace => _namespace;
+    public string Name => _name;
+    public string FullName => _fullName;
+    public bool IsValueType => _isValueType;
+    public EquatableArray<SchemaMemberModel> Members => _members;
+    public EquatableArray<DiagnosticInfo> Diagnostics => _diagnostics;
+    public LocationInfo? Location => _location;
+    public EquatableArray<RegisteredMemberModel> RegisteredMembers => _registeredMembers;
+    public string FormatterName => Name + "Formatter";
     public string FormatterFullName => string.IsNullOrEmpty(Namespace) ? "global::" + FormatterName : "global::" + Namespace + "." + FormatterName;
 
     public bool IsValid
@@ -28,5 +36,17 @@ internal sealed record SchemaTypeModel(
 
             return true;
         }
+    }
+
+    public SchemaTypeModel(string @namespace, string name, string fullName, bool isValueType, EquatableArray<SchemaMemberModel> members, EquatableArray<DiagnosticInfo> diagnostics, LocationInfo? location, EquatableArray<RegisteredMemberModel> registeredMembers)
+    {
+        _namespace = @namespace;
+        _name = name;
+        _fullName = fullName;
+        _isValueType = isValueType;
+        _members = members;
+        _diagnostics = diagnostics;
+        _location = location;
+        _registeredMembers = registeredMembers;
     }
 }
