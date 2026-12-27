@@ -1,13 +1,11 @@
 # GroveGames.Serialization
 
-High-performance JSON, MessagePack and CSV serialization for .NET, Unity and Godot, with conversion between formats.
+Fast JSON, MessagePack and CSV serialization in C# for Unity, Godot and .NET, with conversion between the formats.
 
 [![Build Status](https://github.com/grovegs/Serialization/actions/workflows/release.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/release.yml)
 [![Checks](https://github.com/grovegs/Serialization/actions/workflows/checks.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/checks.yml)
-[![Latest Release](https://img.shields.io/github/v/release/grovegs/Serialization)](https://github.com/grovegs/Serialization/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/GroveGames.Serialization)](https://www.nuget.org/packages/GroveGames.Serialization)
-
----
+[![Latest Release](https://img.shields.io/github/v/release/grovegs/Serialization)](https://github.com/grovegs/Serialization/releases/latest)
 
 ## Features
 
@@ -229,13 +227,9 @@ dotnet build ../../src/GroveGames.Serialization.Generator -c Release -o Assets/P
 
 After that, `Grove Games > Plugin Builder > Build` rebuilds both and labels the generator as a Roslyn analyzer.
 
----
-
 ## Contributing
 
 Contributions are welcome. Please read the [contribution guide](https://github.com/grovegs/.github/blob/main/CONTRIBUTING.md) first.
-
----
 
 ## License
 
