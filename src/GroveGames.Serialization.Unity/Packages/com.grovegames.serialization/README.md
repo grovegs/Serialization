@@ -1,13 +1,11 @@
 # GroveGames.Serialization
 
-High-performance JSON, MessagePack and CSV serialization for .NET, Unity and Godot, with conversion between formats.
+Fast JSON, MessagePack and CSV serialization in C# for Unity, Godot and .NET, with conversion between the formats.
 
 [![Build Status](https://github.com/grovegs/Serialization/actions/workflows/release.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/release.yml)
 [![Checks](https://github.com/grovegs/Serialization/actions/workflows/checks.yml/badge.svg)](https://github.com/grovegs/Serialization/actions/workflows/checks.yml)
-[![Latest Release](https://img.shields.io/github/v/release/grovegs/Serialization)](https://github.com/grovegs/Serialization/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/GroveGames.Serialization)](https://www.nuget.org/packages/GroveGames.Serialization)
-
----
+[![Latest Release](https://img.shields.io/github/v/release/grovegs/Serialization)](https://github.com/grovegs/Serialization/releases/latest)
 
 ## Features
 
@@ -211,7 +209,7 @@ Download the Godot addon from the [latest release](https://github.com/grovegs/Se
 - **No intermediate tree**: Data is read straight into the object. A `DataValue` tree is built only when you deserialize into `DataValue`, and its scalars are stored inline without allocating.
 - **Bounded nesting**: Readers stop at 63 levels of nesting and throw `FormatException`.
 
-## Testing
+## Development
 
 ```bash
 dotnet test
@@ -229,19 +227,12 @@ dotnet build ../../src/GroveGames.Serialization.Generator -c Release -o Assets/P
 
 After that, `Grove Games > Plugin Builder > Build` rebuilds both and labels the generator as a Roslyn analyzer.
 
----
-
 ## Contributing
 
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch
-3. Write tests for new functionality
-4. Submit a pull request
-
----
+Contributions are welcome. Please read the [contribution guide](https://github.com/grovegs/.github/blob/main/CONTRIBUTING.md) first.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Copyright © Grove Games. GroveGames.Serialization is open source under the [MIT license](LICENSE).
+
+[![Grove Games](https://raw.githubusercontent.com/grovegs/.github/main/images/grove-games.svg)](https://grove.gs)
