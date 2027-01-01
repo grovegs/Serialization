@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Serialization.Generator.Models;
+namespace GroveGames.Serialization.Generator.Models;
 
 internal enum ShapeKind
 {

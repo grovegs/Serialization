@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Serialization.Tests;
+namespace GroveGames.Serialization.Tests;
 
 public enum GeneratedRarity : byte
 {

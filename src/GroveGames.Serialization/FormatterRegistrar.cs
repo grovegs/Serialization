@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Serialization;
+namespace GroveGames.Serialization;
 
 public sealed class FormatterRegistrar
 {
