@@ -1,4 +1,4 @@
-﻿using GroveGames.Serialization.Generator.Models;
+using GroveGames.Serialization.Generator.Models;
 using Microsoft.CodeAnalysis;
 
 namespace GroveGames.Serialization.Generator;

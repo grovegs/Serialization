@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using GroveGames.Serialization.Json;
 
 namespace GroveGames.Serialization;

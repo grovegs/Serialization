@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Serialization.Tests;
+namespace GroveGames.Serialization.Tests;
 
 [Schema]
 public struct GeneratedPoint

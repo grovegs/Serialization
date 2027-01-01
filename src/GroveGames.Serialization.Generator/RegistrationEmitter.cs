@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using GroveGames.Serialization.Generator.Models;
 
 namespace GroveGames.Serialization.Generator;

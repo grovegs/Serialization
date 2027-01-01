@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Serialization.MessagePack;
+namespace GroveGames.Serialization.MessagePack;
 
 internal sealed class MessagePackStack
 {

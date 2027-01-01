@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Serialization;
+namespace GroveGames.Serialization;
 
 internal interface IDocumentReader : IFormatReader
 {
